@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api/v1/admin';
+const BASE = import.meta.env.VITE_API_BASE_URL || 'https://usrexo-backend.onrender.com/api/v1/admin';
 const TOKEN_KEY = 'usrexo_admin_token';
 const ADMIN_KEY = 'usrexo_admin_profile';
 
