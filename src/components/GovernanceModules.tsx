@@ -207,7 +207,7 @@ export const ReportsModule: React.FC<{ reports: any[]; onReload: () => Promise<v
                   className="px-3 py-2 rounded-xl bg-ivory border border-ivory-border text-xs outline-none"
                 />
                 <select
-                  value={actions[r.id] || 'Partial Deposit Deduction'}
+                  value={actions[r.id] || 'None'}
                   onChange={(e) => setActions((p) => ({ ...p, [r.id]: e.target.value }))}
                   className="px-3 py-2 rounded-xl bg-ivory border border-ivory-border text-xs font-semibold text-navy"
                 >
@@ -230,8 +230,8 @@ export const ReportsModule: React.FC<{ reports: any[]; onReload: () => Promise<v
                     onClick={async () => {
                       await adminApi.resolveReport(r.id, {
                         status: 'RESOLVED',
-                        resolutionNote: notes[r.id] || 'Resolved by Admin Dispute Desk',
-                        refundAction: actions[r.id] || 'Partial Deposit Deduction',
+                        resolutionNote: notes[r.id] || 'Resolved by Admin Support Desk',
+                        refundAction: actions[r.id] || 'None',
                       });
                       await onReload();
                     }}
@@ -243,7 +243,7 @@ export const ReportsModule: React.FC<{ reports: any[]; onReload: () => Promise<v
               </div>
             ) : (
               <div className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl">
-                Outcome: {r.resolutionNote} {r.refundAction ? `(${r.refundAction})` : ''}
+                Outcome: {r.resolutionNote}{r.refundAction && r.refundAction !== 'None' ? ` (${r.refundAction})` : ''}
               </div>
             )}
           </div>
