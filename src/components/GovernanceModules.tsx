@@ -358,6 +358,31 @@ export const SettingsModule: React.FC<{ settings: any; onReload: () => Promise<v
         <input value={form.announcementText ?? ''} onChange={(e) => setForm({ ...form, announcementText: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-ivory border border-ivory-border text-xs" />
       </div>
 
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label className="text-[11px] font-bold text-navy/70 block mb-1">Support Email</label>
+          <input
+            type="email"
+            value={form.supportEmail ?? ''}
+            onChange={(e) => setForm({ ...form, supportEmail: e.target.value })}
+            placeholder="appixotech@gmail.com"
+            className="w-full px-3 py-2 rounded-xl bg-ivory border border-ivory-border text-xs font-semibold"
+          />
+          <p className="text-[10px] text-navy/45 mt-1">Shown in App → Profile → Help &amp; Support</p>
+        </div>
+        <div>
+          <label className="text-[11px] font-bold text-navy/70 block mb-1">Support Phone</label>
+          <input
+            type="tel"
+            value={form.supportPhone ?? ''}
+            onChange={(e) => setForm({ ...form, supportPhone: e.target.value })}
+            placeholder="+91 8092107854"
+            className="w-full px-3 py-2 rounded-xl bg-ivory border border-ivory-border text-xs font-semibold"
+          />
+          <p className="text-[10px] text-navy/45 mt-1">Used for urgent booking &amp; deposit help</p>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {(
           [

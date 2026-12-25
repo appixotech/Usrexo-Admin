@@ -363,7 +363,12 @@ export default function App() {
             <h1 className="text-base font-extrabold text-navy capitalize">{mod}</h1>
           </div>
           <div className="text-xs font-bold text-navy/70">
-            {admin.name} ({admin.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin'})
+            {(() => {
+              const roleLabel = admin.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin';
+              return String(admin.name || '').toLowerCase().includes(roleLabel.toLowerCase())
+                ? admin.name
+                : `${admin.name} (${roleLabel})`;
+            })()}
           </div>
         </header>
         <main className="p-4 sm:p-6 flex-1">{renderContent()}</main>
