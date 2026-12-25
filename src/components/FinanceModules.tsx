@@ -156,12 +156,46 @@ export const PaymentsModule: React.FC<{
   payments: any[];
   onReload: () => Promise<void>;
 }> = ({ payments, onReload }) => {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const totalRental = payments.reduce((s, p) => s + (p.rentalAmount || 0), 0);
   const totalComm = payments.reduce((s, p) => s + (p.commissionAmount || 0), 0);
   const heldDeposits = payments.filter((p) => p.depositStatus === 'HELD').reduce((s, p) => s + (p.depositAmount || 0), 0);
 
+  const runRefund = async (p: any, status: 'DEPOSIT_REFUNDED' | 'REFUNDED') => {
+    const label = status === 'REFUNDED'
+      ? `FULL payment (${formatINR(p.totalAmount)}) & deposit`
+      : `security deposit (${formatINR(p.depositAmount)})`;
+    if (!window.confirm(`Initiate Razorpay refund for ${label} on ${p.booking?.code || 'this booking'}?`)) return;
+    setBusyId(p.id);
+    setNotice(null);
+    try {
+      const res: any = await adminApi.updatePayment(p.id, status, 'REFUNDED');
+      setNotice({
+        type: 'ok',
+        text: res?.razorpayRefundId
+          ? `Refund initiated via Razorpay (${res.razorpayRefundId}) for ${p.booking?.code || p.id}.`
+          : `Refund marked complete for ${p.booking?.code || p.id}.`,
+      });
+      await onReload();
+    } catch (e: any) {
+      setNotice({ type: 'err', text: e?.message || 'Refund failed.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div className="space-y-4">
+      {notice && (
+        <div className={`px-4 py-3 rounded-xl text-xs font-bold border ${
+          notice.type === 'ok'
+            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+            : 'bg-rose-50 text-rose-700 border-rose-200'
+        }`}>
+          {notice.text}
+        </div>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white rounded-2xl border border-ivory-border p-4 shadow-sm">
           <div className="text-[11px] font-bold text-navy/55">Gross Rental Revenue</div>
@@ -219,22 +253,16 @@ export const PaymentsModule: React.FC<{
                     {p.depositStatus === 'HELD' && (
                       <>
                         <button
-                          onClick={async () => {
-                            if (!window.confirm(`Mark deposit of ${formatINR(p.depositAmount)} as REFUNDED for ${p.booking?.code || 'this booking'}?`)) return;
-                            await adminApi.updatePayment(p.id, 'DEPOSIT_REFUNDED', 'REFUNDED');
-                            await onReload();
-                          }}
-                          className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[10px] font-bold"
+                          disabled={busyId === p.id}
+                          onClick={() => runRefund(p, 'DEPOSIT_REFUNDED')}
+                          className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[10px] font-bold disabled:opacity-50"
                         >
-                          Refund Deposit
+                          {busyId === p.id ? 'Refunding...' : 'Refund Deposit'}
                         </button>
                         <button
-                          onClick={async () => {
-                            if (!window.confirm(`Mark FULL payment (${formatINR(p.totalAmount)}) & deposit as REFUNDED for ${p.booking?.code || 'this booking'}?`)) return;
-                            await adminApi.updatePayment(p.id, 'REFUNDED', 'REFUNDED');
-                            await onReload();
-                          }}
-                          className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[10px] font-bold"
+                          disabled={busyId === p.id}
+                          onClick={() => runRefund(p, 'REFUNDED')}
+                          className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[10px] font-bold disabled:opacity-50"
                         >
                           Full Refund
                         </button>
@@ -282,7 +310,32 @@ export const PayoutsModule: React.FC<{
                 <td className="px-4 py-3 font-bold text-navy">{po.booking?.code}</td>
                 <td className="px-4 py-3">
                   <div className="font-bold text-navy">{po.owner?.name}</div>
-                  <div className="text-[10px] text-navy/55">{po.bankAccount}</div>
+                  {po.owner?.payoutMethod === 'UPI' && po.owner?.payoutUpiId ? (
+                    <button
+                      type="button"
+                      onClick={() => navigator.clipboard?.writeText(po.owner.payoutUpiId)}
+                      title="Click to copy UPI ID"
+                      className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded mt-0.5 hover:underline"
+                    >
+                      UPI: {po.owner.payoutUpiId}
+                    </button>
+                  ) : po.owner?.payoutMethod === 'BANK' && po.owner?.payoutAccountNumber ? (
+                    <div className="text-[10px] text-navy/70 mt-0.5 space-y-0.5">
+                      <div className="font-semibold">{po.owner.payoutAccountName}</div>
+                      <button
+                        type="button"
+                        onClick={() => navigator.clipboard?.writeText(`${po.owner.payoutAccountNumber} | ${po.owner.payoutIfsc}`)}
+                        title="Click to copy Account & IFSC"
+                        className="font-mono font-bold text-navy bg-navy-soft px-1.5 py-0.5 rounded hover:underline"
+                      >
+                        A/C {po.owner.payoutAccountNumber} • {po.owner.payoutIfsc}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="text-[10px] text-amber-700 font-semibold mt-0.5">
+                      {po.bankAccount && po.bankAccount !== 'Linked Bank' ? po.bankAccount : 'No bank/UPI added yet'}
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3">{formatINR(po.grossRental)}</td>
                 <td className="px-4 py-3 text-rose-600">−{formatINR(po.commissionDeducted)}</td>
