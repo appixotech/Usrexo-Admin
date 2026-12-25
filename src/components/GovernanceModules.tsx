@@ -13,17 +13,21 @@ import {
 import { adminApi } from '../api/client';
 import { formatDateShort, formatINR, statusBadgeClass } from '../utils/format';
 
+const isDeletedUser = (u: any) => u.name === 'Deleted User' && !u.phone && !u.email;
+
 export const UsersModule: React.FC<{ users: any[]; onReload: () => Promise<void> }> = ({ users, onReload }) => {
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'ALL' | 'OWNERS' | 'SUSPENDED'>('ALL');
+  const [filter, setFilter] = useState<'ALL' | 'OWNERS' | 'SUSPENDED' | 'DELETED'>('ALL');
 
   const rows = users
     .filter((u) => {
-      if (filter === 'OWNERS') return u.isOwnerEnabled;
-      if (filter === 'SUSPENDED') return u.status === 'SUSPENDED';
+      const deleted = isDeletedUser(u);
+      if (filter === 'OWNERS') return !deleted && u.isOwnerEnabled;
+      if (filter === 'SUSPENDED') return !deleted && u.status === 'SUSPENDED';
+      if (filter === 'DELETED') return deleted;
       return true;
     })
-    .filter((u) => `${u.name} ${u.phone} ${u.email || ''} ${u.location || ''}`.toLowerCase().includes(search.toLowerCase()));
+    .filter((u) => `${u.name || ''} ${u.phone || ''} ${u.email || ''} ${u.location || ''}`.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <div className="bg-white rounded-2xl border border-ivory-border shadow-sm overflow-hidden">
@@ -42,7 +46,7 @@ export const UsersModule: React.FC<{ users: any[]; onReload: () => Promise<void>
               className="pl-8 pr-3 py-1.5 rounded-xl bg-ivory border border-ivory-border text-xs outline-none w-52"
             />
           </div>
-          {(['ALL', 'OWNERS', 'SUSPENDED'] as const).map((f) => (
+          {(['ALL', 'OWNERS', 'SUSPENDED', 'DELETED'] as const).map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -67,55 +71,97 @@ export const UsersModule: React.FC<{ users: any[]; onReload: () => Promise<void>
             </tr>
           </thead>
           <tbody className="divide-y divide-ivory-border">
-            {rows.map((u) => (
-              <tr key={u.id} className="hover:bg-ivory/40">
-                <td className="px-4 py-3">
-                  <div className="font-bold text-navy">{u.name}</div>
-                  <div className="text-[10px] text-navy/55">{u.phone} • {u.location}</div>
-                </td>
-                <td className="px-4 py-3">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-navy-soft text-navy">
-                    {u.isOwnerEnabled ? 'Renter + Owner' : 'Renter'}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <select
-                    value={u.kycStatus}
-                    onChange={async (e) => {
-                      await adminApi.updateUser(u.id, { kycStatus: e.target.value });
-                      await onReload();
-                    }}
-                    className="px-2 py-1 rounded-lg bg-ivory border border-ivory-border text-[10px] font-bold text-navy"
-                  >
-                    <option value="UNVERIFIED">UNVERIFIED</option>
-                    <option value="PENDING">PENDING</option>
-                    <option value="VERIFIED">VERIFIED</option>
-                  </select>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="font-bold text-navy">{formatINR(u.totalEarnings)}</div>
-                  <div className="text-[10px] text-navy/55 flex items-center gap-1">
-                    <Star className="w-3 h-3 fill-amberbrand text-amberbrand" /> {u.rating} ({u.reviewCount})
-                  </div>
-                </td>
-                <td className="px-4 py-3">
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeClass(u.status)}`}>{u.status}</span>
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <button
-                    onClick={async () => {
-                      await adminApi.updateUser(u.id, { status: u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' });
-                      await onReload();
-                    }}
-                    className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold ${
-                      u.status === 'ACTIVE' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'
-                    }`}
-                  >
-                    {u.status === 'ACTIVE' ? 'Suspend' : 'Restore'}
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {rows.map((u) => {
+              const deleted = isDeletedUser(u);
+              const contact = u.phone || u.email || 'Anonymized';
+              const subline = [contact, u.location].filter(Boolean).join(' • ');
+              const initial = (u.name || 'U').trim().charAt(0).toUpperCase();
+
+              return (
+                <tr key={u.id} className={deleted ? 'bg-ivory/30 opacity-75' : 'hover:bg-ivory/40'}>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className={`w-8 h-8 rounded-full shrink-0 overflow-hidden flex items-center justify-center text-[11px] font-extrabold text-white ${deleted ? 'bg-slate-400' : 'bg-navy'}`}>
+                        {!deleted && u.avatarUrl ? (
+                          <img src={u.avatarUrl} alt={u.name} className="w-full h-full object-cover" />
+                        ) : (
+                          initial
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-navy truncate">{u.name}</div>
+                        <div className="text-[10px] text-navy/55 truncate">{subline}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    {deleted ? (
+                      <span className="text-[10px] text-navy/40">—</span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-navy-soft text-navy">
+                        {u.isOwnerEnabled ? 'Renter + Owner' : 'Renter'}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {deleted ? (
+                      <span className="text-[10px] text-navy/40">—</span>
+                    ) : (
+                      <select
+                        value={u.kycStatus}
+                        onChange={async (e) => {
+                          await adminApi.updateUser(u.id, { kycStatus: e.target.value });
+                          await onReload();
+                        }}
+                        className="px-2 py-1 rounded-lg bg-ivory border border-ivory-border text-[10px] font-bold text-navy"
+                      >
+                        <option value="UNVERIFIED">UNVERIFIED</option>
+                        <option value="PENDING">PENDING</option>
+                        <option value="VERIFIED">VERIFIED</option>
+                      </select>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="font-bold text-navy">{formatINR(u.totalEarnings)}</div>
+                    <div className="text-[10px] text-navy/55 flex items-center gap-1">
+                      {(u.reviewCount ?? 0) > 0 ? (
+                        <>
+                          <Star className="w-3 h-3 fill-amberbrand text-amberbrand" /> {Number(u.rating ?? 0).toFixed(1)} ({u.reviewCount})
+                        </>
+                      ) : (
+                        <span>New</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    {deleted ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600">
+                        DELETED
+                      </span>
+                    ) : (
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeClass(u.status)}`}>{u.status}</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {deleted ? (
+                      <span className="text-[10px] font-semibold text-navy/40">Archived</span>
+                    ) : (
+                      <button
+                        onClick={async () => {
+                          await adminApi.updateUser(u.id, { status: u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE' });
+                          await onReload();
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold ${
+                          u.status === 'ACTIVE' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        {u.status === 'ACTIVE' ? 'Suspend' : 'Restore'}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
