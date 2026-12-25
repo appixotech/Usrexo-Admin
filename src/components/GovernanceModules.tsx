@@ -288,9 +288,11 @@ export const ReviewsModule: React.FC<{ reviews: any[]; onReload: () => Promise<v
               </button>
               <button
                 onClick={async () => {
+                  if (!window.confirm(`Delete this review for "${r.product?.name || 'item'}" by ${r.reviewer?.name || 'user'}?`)) return;
                   await adminApi.deleteReview(r.id);
                   await onReload();
                 }}
+                title="Delete review"
                 className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
               >
                 <Trash2 className="w-3.5 h-3.5" />
