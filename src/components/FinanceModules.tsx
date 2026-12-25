@@ -105,8 +105,24 @@ export const BookingsModule: React.FC<{
                     {formatDateShort(b.startDate)} – {formatDateShort(b.endDate)}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-bold text-navy">{formatINR(b.rentalSubtotal)}</div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-navy">{formatINR(b.rentalSubtotal)}</span>
+                      {b.rentalUnit && (
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                          b.rentalUnit === 'WEEKLY'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : b.rentalUnit === 'HOURLY'
+                            ? 'bg-amberbrand-soft text-amberbrand-deep'
+                            : 'bg-navy-soft text-navy'
+                        }`}>
+                          {b.rentalUnit}
+                        </span>
+                      )}
+                    </div>
                     <div className="text-[10px] text-navy/55">Dep {formatINR(b.securityDeposit)}</div>
+                    <div className="text-[9.5px] text-navy/50 mt-0.5">
+                      Fee {formatINR(b.platformCommission ?? 0)} ({b.commissionRate ?? 10}%) • Owner {formatINR(b.ownerEarnings ?? 0)}
+                    </div>
                   </td>
                   <td className="px-4 py-3 font-mono text-[10px] text-navy/70">
                     <div>H: {b.handoverOtp}</div>

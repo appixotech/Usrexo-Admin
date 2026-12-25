@@ -176,7 +176,12 @@ export const DashboardModule: React.FC<{
             <div key={p.id} className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-xs font-bold text-navy truncate">{p.name}</div>
-                <div className="text-[11px] text-amber-800">{p.location} • {formatINR(p.dailyPrice)}/day</div>
+                <div className="text-[11px] text-amber-800">
+                  {p.location} • {formatINR(p.dailyPrice)}/day
+                  {p.weeklyPrice ? ` • Wk ${formatINR(p.weeklyPrice)}` : ''}
+                  {p.hourlyPrice ? ` • Hr ${formatINR(p.hourlyPrice)}` : ''}
+                  {p.minRentalDays > 1 ? ` • Min ${p.minRentalDays}d` : ''}
+                </div>
               </div>
               <button
                 onClick={() => onNavigate('products')}
@@ -450,6 +455,25 @@ export const ProductsModule: React.FC<{
                     <td className="px-4 py-3">
                       <div className="font-bold text-navy">{formatINR(p.dailyPrice)}/day</div>
                       <div className="text-[10px] text-navy/55">Dep {formatINR(p.securityDeposit)}</div>
+                      {(p.weeklyPrice || p.hourlyPrice || (p.minRentalDays ?? 1) > 1) && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {p.weeklyPrice > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px] font-bold">
+                              Wk {formatINR(p.weeklyPrice)}
+                            </span>
+                          )}
+                          {p.hourlyPrice > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-navy-soft text-navy text-[9px] font-bold">
+                              Hr {formatINR(p.hourlyPrice)}
+                            </span>
+                          )}
+                          {(p.minRentalDays ?? 1) > 1 && (
+                            <span className="px-1.5 py-0.5 rounded bg-amberbrand-soft text-amberbrand-deep text-[9px] font-bold">
+                              Min {p.minRentalDays}d
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeClass(p.status)}`}>
@@ -525,6 +549,10 @@ export const ProductsModule: React.FC<{
             <div className="text-base font-extrabold text-navy">{detail.name}</div>
             <p className="text-xs text-navy/75 leading-relaxed">{detail.description}</p>
             <div className="grid grid-cols-2 gap-2 text-[11px] bg-ivory p-3 rounded-xl">
+              <div><span className="text-navy/55">Daily:</span> <strong>{formatINR(detail.dailyPrice)}</strong></div>
+              <div><span className="text-navy/55">Weekly:</span> <strong>{detail.weeklyPrice ? formatINR(detail.weeklyPrice) : '—'}</strong></div>
+              <div><span className="text-navy/55">Hourly:</span> <strong>{detail.hourlyPrice ? formatINR(detail.hourlyPrice) : '—'}</strong></div>
+              <div><span className="text-navy/55">Min rental:</span> <strong>{detail.minRentalDays ?? 1} {(detail.minRentalDays ?? 1) === 1 ? 'day' : 'days'}</strong></div>
               <div><span className="text-navy/55">Condition:</span> <strong>{detail.condition}</strong></div>
               <div><span className="text-navy/55">Pickup:</span> <strong>{detail.pickupMethod}</strong></div>
               <div><span className="text-navy/55">Owner declared:</span> <strong>{detail.ownershipDeclared ? 'Yes' : 'No'}</strong></div>
