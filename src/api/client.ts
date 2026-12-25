@@ -75,8 +75,11 @@ export const adminApi = {
   updatePayment: (id: string, status: string, depositStatus: string) =>
     apiRequest(`/payments/${id}`, { method: 'PATCH', body: JSON.stringify({ status, depositStatus }) }),
   payouts: () => apiRequest<any[]>('/payouts'),
-  updatePayout: (id: string, status: string) =>
-    apiRequest(`/payouts/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  updatePayout: (id: string, status: string, utrRef?: string) =>
+    apiRequest(`/payouts/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, ...(utrRef !== undefined ? { utrRef } : {}) }),
+    }),
   reports: () => apiRequest<any[]>('/reports'),
   resolveReport: (id: string, body: any) => apiRequest(`/reports/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   reviews: () => apiRequest<any[]>('/reviews'),

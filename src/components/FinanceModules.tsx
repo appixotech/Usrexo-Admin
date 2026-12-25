@@ -283,82 +283,144 @@ export const PayoutsModule: React.FC<{
   payouts: any[];
   onReload: () => Promise<void>;
 }> = ({ payouts, onReload }) => {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const handleStatusChange = async (po: any, nextStatus: string) => {
+    let utrRef: string | undefined;
+    if (nextStatus === 'PAID') {
+      const entered = window.prompt(
+        `Enter bank UTR / UPI reference for ${po.booking?.code || 'this payout'} (optional):`,
+        po.utrRef || '',
+      );
+      if (entered === null) return;
+      utrRef = entered.trim() || undefined;
+    }
+    setBusyId(po.id);
+    setNotice(null);
+    try {
+      await adminApi.updatePayout(po.id, nextStatus, utrRef);
+      setNotice({
+        type: 'ok',
+        text: `Payout for ${po.booking?.code || po.id} updated to ${nextStatus}${utrRef ? ` (UTR: ${utrRef})` : ''}.`,
+      });
+      await onReload();
+    } catch (e: any) {
+      setNotice({ type: 'err', text: e?.message || 'Failed to update payout.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
-    <div className="bg-white rounded-2xl border border-ivory-border shadow-sm overflow-hidden">
-      <div className="p-4 border-b border-ivory-border flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-extrabold text-navy">Owner Payouts</h3>
-          <p className="text-[11px] text-navy/55">Dispute bookings hold payouts automatically until resolved</p>
+    <div className="space-y-4">
+      {notice && (
+        <div
+          className={`px-4 py-3 rounded-xl text-xs font-bold border ${
+            notice.type === 'ok'
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              : 'bg-rose-50 text-rose-700 border-rose-200'
+          }`}
+        >
+          {notice.text}
         </div>
-        <button onClick={onReload} className="text-xs font-bold text-amberbrand-deep">Refresh</button>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-ivory/70 text-[10px] uppercase tracking-wider text-navy/60">
-            <tr>
-              <th className="px-4 py-3">Booking</th>
-              <th className="px-4 py-3">Owner / Bank</th>
-              <th className="px-4 py-3">Gross</th>
-              <th className="px-4 py-3">Comm.</th>
-              <th className="px-4 py-3">Net Payout</th>
-              <th className="px-4 py-3">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-ivory-border">
-            {payouts.map((po) => (
-              <tr key={po.id} className="hover:bg-ivory/40">
-                <td className="px-4 py-3 font-bold text-navy">{po.booking?.code}</td>
-                <td className="px-4 py-3">
-                  <div className="font-bold text-navy">{po.owner?.name}</div>
-                  {po.owner?.payoutMethod === 'UPI' && po.owner?.payoutUpiId ? (
-                    <button
-                      type="button"
-                      onClick={() => navigator.clipboard?.writeText(po.owner.payoutUpiId)}
-                      title="Click to copy UPI ID"
-                      className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded mt-0.5 hover:underline"
-                    >
-                      UPI: {po.owner.payoutUpiId}
-                    </button>
-                  ) : po.owner?.payoutMethod === 'BANK' && po.owner?.payoutAccountNumber ? (
-                    <div className="text-[10px] text-navy/70 mt-0.5 space-y-0.5">
-                      <div className="font-semibold">{po.owner.payoutAccountName}</div>
+      )}
+      <div className="bg-white rounded-2xl border border-ivory-border shadow-sm overflow-hidden">
+        <div className="p-4 border-b border-ivory-border flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-extrabold text-navy">Owner Payouts</h3>
+            <p className="text-[11px] text-navy/55">Dispute bookings hold payouts automatically until resolved</p>
+          </div>
+          <button onClick={onReload} className="text-xs font-bold text-amberbrand-deep">Refresh</button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-ivory/70 text-[10px] uppercase tracking-wider text-navy/60">
+              <tr>
+                <th className="px-4 py-3">Booking</th>
+                <th className="px-4 py-3">Owner / Bank</th>
+                <th className="px-4 py-3">Gross</th>
+                <th className="px-4 py-3">Comm.</th>
+                <th className="px-4 py-3">Net Payout</th>
+                <th className="px-4 py-3">Status / UTR Ref</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ivory-border">
+              {payouts.map((po) => (
+                <tr key={po.id} className="hover:bg-ivory/40">
+                  <td className="px-4 py-3 font-bold text-navy">{po.booking?.code}</td>
+                  <td className="px-4 py-3">
+                    <div className="font-bold text-navy">{po.owner?.name}</div>
+                    {po.owner?.payoutMethod === 'UPI' && po.owner?.payoutUpiId ? (
                       <button
                         type="button"
-                        onClick={() => navigator.clipboard?.writeText(`${po.owner.payoutAccountNumber} | ${po.owner.payoutIfsc}`)}
-                        title="Click to copy Account & IFSC"
-                        className="font-mono font-bold text-navy bg-navy-soft px-1.5 py-0.5 rounded hover:underline"
+                        onClick={() => navigator.clipboard?.writeText(po.owner.payoutUpiId)}
+                        title="Click to copy UPI ID"
+                        className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded mt-0.5 hover:underline"
                       >
-                        A/C {po.owner.payoutAccountNumber} • {po.owner.payoutIfsc}
+                        UPI: {po.owner.payoutUpiId}
                       </button>
-                    </div>
-                  ) : (
-                    <div className="text-[10px] text-amber-700 font-semibold mt-0.5">
-                      {po.bankAccount && po.bankAccount !== 'Linked Bank' ? po.bankAccount : 'No bank/UPI added yet'}
-                    </div>
-                  )}
-                </td>
-                <td className="px-4 py-3">{formatINR(po.grossRental)}</td>
-                <td className="px-4 py-3 text-rose-600">−{formatINR(po.commissionDeducted)}</td>
-                <td className="px-4 py-3 font-extrabold text-emerald-700">{formatINR(po.netPayout)}</td>
-                <td className="px-4 py-3">
-                  <select
-                    value={po.status}
-                    onChange={async (e) => {
-                      await adminApi.updatePayout(po.id, e.target.value);
-                      await onReload();
-                    }}
-                    className={`px-2 py-1 rounded-full text-[10px] font-bold outline-none ${statusBadgeClass(po.status)}`}
-                  >
-                    <option value="PENDING">PENDING</option>
-                    <option value="PROCESSING">PROCESSING</option>
-                    <option value="PAID">PAID</option>
-                    <option value="ON_HOLD">ON_HOLD</option>
-                  </select>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                    ) : po.owner?.payoutMethod === 'BANK' && po.owner?.payoutAccountNumber ? (
+                      <div className="text-[10px] text-navy/70 mt-0.5 space-y-0.5">
+                        <div className="font-semibold">{po.owner.payoutAccountName}</div>
+                        <button
+                          type="button"
+                          onClick={() => navigator.clipboard?.writeText(`${po.owner.payoutAccountNumber} | ${po.owner.payoutIfsc}`)}
+                          title="Click to copy Account & IFSC"
+                          className="font-mono font-bold text-navy bg-navy-soft px-1.5 py-0.5 rounded hover:underline"
+                        >
+                          A/C {po.owner.payoutAccountNumber} • {po.owner.payoutIfsc}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-[10px] text-amber-700 font-semibold mt-0.5">
+                        {po.bankAccount && po.bankAccount !== 'Linked Bank' ? po.bankAccount : 'No bank/UPI added yet'}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">{formatINR(po.grossRental)}</td>
+                  <td className="px-4 py-3 text-rose-600">−{formatINR(po.commissionDeducted)}</td>
+                  <td className="px-4 py-3 font-extrabold text-emerald-700">{formatINR(po.netPayout)}</td>
+                  <td className="px-4 py-3 space-y-1">
+                    <select
+                      value={po.status}
+                      disabled={busyId === po.id}
+                      onChange={(e) => handleStatusChange(po, e.target.value)}
+                      className={`px-2 py-1 rounded-full text-[10px] font-bold outline-none disabled:opacity-50 ${statusBadgeClass(po.status)}`}
+                    >
+                      <option value="PENDING">PENDING</option>
+                      <option value="PROCESSING">PROCESSING</option>
+                      <option value="PAID">PAID</option>
+                      <option value="ON_HOLD">ON_HOLD</option>
+                    </select>
+                    {po.utrRef && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => navigator.clipboard?.writeText(po.utrRef)}
+                          title="Click to copy UTR / Ref"
+                          className="text-[10px] font-mono text-navy/80 bg-ivory border border-ivory-border px-1.5 py-0.5 rounded hover:underline"
+                        >
+                          UTR: {po.utrRef}
+                        </button>
+                      </div>
+                    )}
+                    {po.status === 'PAID' && (
+                      <button
+                        type="button"
+                        disabled={busyId === po.id}
+                        onClick={() => handleStatusChange(po, 'PAID')}
+                        className="block text-[10px] font-bold text-amberbrand-deep hover:underline disabled:opacity-50"
+                      >
+                        {po.utrRef ? 'Edit UTR' : '+ Add UTR'}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
