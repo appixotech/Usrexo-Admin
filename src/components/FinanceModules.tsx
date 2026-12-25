@@ -201,6 +201,9 @@ export const PaymentsModule: React.FC<{
                   <td className="px-4 py-3">
                     <div className="font-bold text-navy">{p.booking?.code}</div>
                     <div className="text-[10px] font-mono text-navy/50">{p.gatewayRef}</div>
+                    <div className="text-[10px] text-navy/55">
+                      {formatDateShort(p.createdAt)}{p.method ? ` • ${String(p.method).replace(/_/g, ' ')}` : ''}
+                    </div>
                   </td>
                   <td className="px-4 py-3">{p.renter?.name}</td>
                   <td className="px-4 py-3 font-bold">{formatINR(p.rentalAmount)}</td>
@@ -217,6 +220,7 @@ export const PaymentsModule: React.FC<{
                       <>
                         <button
                           onClick={async () => {
+                            if (!window.confirm(`Mark deposit of ${formatINR(p.depositAmount)} as REFUNDED for ${p.booking?.code || 'this booking'}?`)) return;
                             await adminApi.updatePayment(p.id, 'DEPOSIT_REFUNDED', 'REFUNDED');
                             await onReload();
                           }}
@@ -226,6 +230,7 @@ export const PaymentsModule: React.FC<{
                         </button>
                         <button
                           onClick={async () => {
+                            if (!window.confirm(`Mark FULL payment (${formatINR(p.totalAmount)}) & deposit as REFUNDED for ${p.booking?.code || 'this booking'}?`)) return;
                             await adminApi.updatePayment(p.id, 'REFUNDED', 'REFUNDED');
                             await onReload();
                           }}

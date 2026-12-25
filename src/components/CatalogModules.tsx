@@ -447,7 +447,14 @@ export const ProductsModule: React.FC<{
                         </div>
                         <div className="min-w-0">
                           <div className="font-bold text-navy truncate max-w-[200px]">{p.name}</div>
-                          <div className="text-[10px] text-navy/55">{p.category?.name} • {p.location}</div>
+                          <div className="text-[10px] text-navy/55 flex items-center gap-1.5 flex-wrap">
+                            <span>{p.category?.name} • {p.location}</span>
+                            {p.lat != null && p.lng != null ? (
+                              <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 text-[9px] font-bold">GPS</span>
+                            ) : (
+                              <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 text-[9px] font-bold">No pin</span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </td>
@@ -557,6 +564,25 @@ export const ProductsModule: React.FC<{
               <div><span className="text-navy/55">Pickup:</span> <strong>{detail.pickupMethod}</strong></div>
               <div><span className="text-navy/55">Owner declared:</span> <strong>{detail.ownershipDeclared ? 'Yes' : 'No'}</strong></div>
               <div><span className="text-navy/55">Deposit:</span> <strong>{formatINR(detail.securityDeposit)}</strong></div>
+              <div className="col-span-2 flex items-center justify-between pt-1 border-t border-ivory-border">
+                <span>
+                  <span className="text-navy/55">City:</span> <strong>{detail.city || detail.location || '—'}</strong>
+                </span>
+                {detail.lat != null && detail.lng != null ? (
+                  <a
+                    href={`https://www.google.com/maps?q=${detail.lat},${detail.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold hover:underline"
+                  >
+                    Map pinned ↗
+                  </a>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">
+                    No GPS pin
+                  </span>
+                )}
+              </div>
             </div>
             <input
               value={rejectReason}
