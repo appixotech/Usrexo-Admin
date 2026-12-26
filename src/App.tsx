@@ -51,8 +51,8 @@ const NAV: { id: ModId; label: string; icon: React.FC<{ className?: string }> }[
 ];
 
 const LoginView: React.FC<{ onSuccess: (admin: AdminProfile) => void }> = ({ onSuccess }) => {
-  const [email, setEmail] = useState('raghaw@usrexo.in');
-  const [password, setPassword] = useState('UsrexoAdmin@2026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -88,6 +88,7 @@ const LoginView: React.FC<{ onSuccess: (admin: AdminProfile) => void }> = ({ onS
             <label className="text-xs font-bold text-navy/80 block mb-1">Admin Email</label>
             <input
               type="email"
+              placeholder="admin@usrexo.in"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-ivory border border-ivory-border text-sm outline-none focus:border-navy"
@@ -98,6 +99,7 @@ const LoginView: React.FC<{ onSuccess: (admin: AdminProfile) => void }> = ({ onS
             <label className="text-xs font-bold text-navy/80 block mb-1">Password</label>
             <input
               type="password"
+              placeholder="Enter password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-ivory border border-ivory-border text-sm outline-none focus:border-navy"
@@ -126,10 +128,36 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [data, setData] = useState<any>(null);
   const [dashBundle, setDashBundle] = useState<{ stats: any; products: any[]; bookings: any[]; categories: any[] } | null>(null);
+  const [navCounts, setNavCounts] = useState<{ products: number; payments: number; payouts: number; reports: number }>({
+    products: 0,
+    payments: 0,
+    payouts: 0,
+    reports: 0,
+  });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const canAccess = (m: ModId) => admin?.role === 'SUPER_ADMIN' || admin?.adminPermissions?.includes(m);
+
+  const syncNavCountsFromStats = (stats: any) => {
+    if (!stats) return;
+    setNavCounts({
+      products: Number(stats.pendingProducts || 0),
+      payments: Number(stats.heldDepositsCount || 0),
+      payouts: Number(stats.pendingPayouts || 0),
+      reports: Number(stats.openReports || 0),
+    });
+  };
+
+  const refreshNavCounts = async () => {
+    if (!admin || !canAccess('dashboard')) return;
+    try {
+      const stats = await adminApi.dashboard();
+      syncNavCountsFromStats(stats);
+    } catch {
+      // Silent background badge refresh
+    }
+  };
 
   const loadModule = async (target: ModId) => {
     if (!admin || !canAccess(target)) return;
@@ -143,6 +171,7 @@ export default function App() {
           canAccess('bookings') ? adminApi.bookings() : Promise.resolve([]),
           canAccess('categories') ? adminApi.categories() : Promise.resolve([]),
         ]);
+        syncNavCountsFromStats(stats);
         setDashBundle({ stats, products, bookings, categories });
       } else {
         const loaders: Record<Exclude<ModId, 'dashboard'>, () => Promise<any>> = {
@@ -158,7 +187,19 @@ export default function App() {
           settings: adminApi.settings,
           admins: adminApi.admins,
         };
-        setData(await loaders[target]());
+        const result = await loaders[target]();
+        setData(result);
+        // Keep sidebar numeric badge instantly accurate even before backend redeploy
+        if (target === 'products' && Array.isArray(result)) {
+          setNavCounts((prev) => ({ ...prev, products: result.filter((p) => p.status === 'PENDING_APPROVAL').length }));
+        } else if (target === 'payments' && Array.isArray(result)) {
+          setNavCounts((prev) => ({ ...prev, payments: result.filter((p) => p.depositStatus === 'HELD').length }));
+        } else if (target === 'payouts' && Array.isArray(result)) {
+          setNavCounts((prev) => ({ ...prev, payouts: result.filter((p) => p.status === 'PENDING' || p.status === 'PROCESSING').length }));
+        } else if (target === 'reports' && Array.isArray(result)) {
+          setNavCounts((prev) => ({ ...prev, reports: result.filter((r) => r.status === 'OPEN' || r.status === 'UNDER_REVIEW').length }));
+        }
+        void refreshNavCounts();
       }
     } catch (err: any) {
       setError(err.message);
@@ -314,6 +355,16 @@ export default function App() {
         {NAV.map((n) => {
           const Icon = n.icon;
           const active = mod === n.id;
+          const badgeCount =
+            n.id === 'products'
+              ? navCounts.products
+              : n.id === 'payments'
+              ? navCounts.payments
+              : n.id === 'payouts'
+              ? navCounts.payouts
+              : n.id === 'reports'
+              ? navCounts.reports
+              : 0;
           return (
             <button
               key={n.id}
@@ -326,7 +377,16 @@ export default function App() {
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span className="truncate">{n.label}</span>
+              <span className="truncate flex-1 text-left">{n.label}</span>
+              {badgeCount > 0 && (
+                <span
+                  className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-extrabold inline-flex items-center justify-center ${
+                    active ? 'bg-white text-amberbrand-deep' : 'bg-amberbrand text-white'
+                  }`}
+                >
+                  {badgeCount > 99 ? '99+' : badgeCount}
+                </span>
+              )}
             </button>
           );
         })}
